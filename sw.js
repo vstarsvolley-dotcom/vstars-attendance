@@ -5,7 +5,7 @@
  */
 'use strict';
 
-var CACHE_NAME = 'vstars-v44';
+var CACHE_NAME = 'vstars-v45';
 var CORE_ASSETS = [
   './',
   './index.html',

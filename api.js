@@ -377,6 +377,10 @@
     postPracticeMessage: function (practiceId, message) {
       return callRpc('post_practice_message', { p_token: getToken(), p_practice_id: practiceId, p_message: message });
     },
+    // スタンプ単体送信 (SQL 43)。
+    postPracticeMessageStamp: function (practiceId, stamp) {
+      return callRpc('post_practice_message_stamp', { p_token: getToken(), p_practice_id: practiceId, p_stamp: stamp });
+    },
     // チャットのリアクション (SQL 33)。同じものを再送すると取り消し、
     // reaction=null でも取り消し。{ok, message_id, reactions, my_reaction} を返す。
     reactToPracticeMessage: function (messageId, reaction) {
@@ -393,6 +397,10 @@
     },
     adminPostPracticeMessage: function (practiceId, message) {
       return callRpc('admin_post_practice_message', { p_practice_id: practiceId, p_message: message });
+    },
+    // スタンプ単体送信 (SQL 43・管理側)。
+    adminPostPracticeMessageStamp: function (practiceId, stamp) {
+      return callRpc('admin_post_practice_message_stamp', { p_practice_id: practiceId, p_stamp: stamp });
     },
     adminDeletePracticeMessage: function (messageId) {
       return callRpc('admin_delete_practice_message', { p_message_id: messageId });

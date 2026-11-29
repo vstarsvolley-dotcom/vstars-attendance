@@ -43,6 +43,7 @@
     if (msg.indexOf('empty_message') !== -1) { return 'メッセージを入力してください。'; }
     if (msg.indexOf('message_not_found') !== -1) { return 'メッセージが見つかりませんでした。'; }
     if (msg.indexOf('invalid_reaction') !== -1) { return 'そのリアクションは使えません。'; }
+    if (msg.indexOf('invalid_stamp') !== -1) { return 'そのスタンプは使えません。'; }
     if (msg.indexOf('unsupported_file_type') !== -1) { return '送れるのは画像（JPG・PNGなど）とPDFだけです。'; }
     if (msg.indexOf('file_too_large') !== -1) { return 'ファイルは10MBまでです。'; }
     if (msg.indexOf('invalid_attachment') !== -1) { return 'ファイルの送信に失敗しました。もう一度お試しください。'; }
@@ -137,6 +138,15 @@
 
     var form = document.createElement('form');
     form.className = 'chat-composer';
+    var stampBtn = document.createElement('button');
+    stampBtn.type = 'button';
+    stampBtn.className = 'chat-stamp-btn';
+    stampBtn.setAttribute('aria-label', 'スタンプを送る');
+    var stampBtnImg = document.createElement('img');
+    stampBtnImg.src = 'stamps/nice.png';
+    stampBtnImg.alt = 'スタンプ';
+    stampBtn.appendChild(stampBtnImg);
+    form.appendChild(stampBtn);
     var attachBtn = document.createElement('button');
     attachBtn.type = 'button';
     attachBtn.className = 'chat-attach-btn';
@@ -166,6 +176,44 @@
     picker.className = 'chat-picker';
     picker.hidden = true;
     overlay.insertBefore(picker, form);
+
+    // スタンプ単体送信用パレット (SQL 43、入力欄の上に表示)。
+    var stampPalette = document.createElement('div');
+    stampPalette.className = 'chat-stamp-palette';
+    stampPalette.hidden = true;
+    REACTIONS.forEach(function (def) {
+      if (!def.img) { return; }
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chat-stamp-item';
+      b.setAttribute('data-stamp', def.key);
+      b.setAttribute('aria-label', def.label);
+      var im = document.createElement('img');
+      im.src = def.img;
+      im.alt = def.label;
+      b.appendChild(im);
+      b.addEventListener('click', function () { sendStamp(def.key); });
+      stampPalette.appendChild(b);
+    });
+    overlay.insertBefore(stampPalette, form);
+    stampBtn.addEventListener('click', function () {
+      stampPalette.hidden = !stampPalette.hidden;
+    });
+
+    async function sendStamp(key) {
+      stampPalette.hidden = true;
+      try {
+        if (mode === 'admin') {
+          await Api().adminPostPracticeMessageStamp(practiceId, key);
+        } else {
+          await Api().postPracticeMessageStamp(practiceId, key);
+        }
+        await poll();
+        scrollBottom();
+      } catch (ex) {
+        UI().toast('送信に失敗しました。' + friendlyError(ex));
+      }
+    }
 
     document.body.appendChild(overlay);
     document.body.style.overflow = 'hidden';
@@ -642,6 +690,17 @@
       }
       var bubble = document.createElement('div');
       bubble.className = 'chat-bubble';
+      if (m.stamp) {
+        var sdef = reactionDef(m.stamp);
+        if (sdef && sdef.img) {
+          bubble.classList.add('chat-bubble-stamp');
+          var simg = document.createElement('img');
+          simg.className = 'chat-stamp-big';
+          simg.src = sdef.img;
+          simg.alt = sdef.label || 'スタンプ';
+          bubble.appendChild(simg);
+        }
+      }
       if (m.attachment_path || m.attachment_name) { renderAttachment(m, bubble); }
       if (m.message) {
         var txt = document.createElement('div');

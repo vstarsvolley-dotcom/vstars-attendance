@@ -550,6 +550,26 @@ table.data tr:last-child td { border-bottom: none; }
   flex: 1; border: 1px solid var(--line); border-radius: 10px;
   padding: 8px 10px; font-size: 15px; resize: none; font-family: inherit;
 }
+/* スタンプ単体送信 (SQL 43) */
+.chat-stamp-btn {
+  background: var(--white); border: 1px solid var(--line); border-radius: 10px;
+  cursor: pointer; padding: 0 6px; align-self: stretch;
+  display: flex; align-items: center;
+}
+.chat-stamp-btn img { width: 26px; height: 26px; display: block; }
+.chat-stamp-palette {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  padding: 10px 12px; background: var(--white); border-top: 1px solid var(--line);
+}
+.chat-stamp-palette[hidden] { display: none; }
+.chat-stamp-item {
+  background: none; border: 1px solid var(--line); border-radius: 12px;
+  padding: 4px; cursor: pointer; line-height: 0;
+}
+.chat-stamp-item img { width: 56px; height: 56px; border-radius: 8px; display: block; }
+.chat-bubble-stamp { background: transparent; border: none; padding: 0; }
+.chat-row.mine .chat-bubble-stamp { background: transparent; border: none; }
+.chat-stamp-big { width: 120px; height: 120px; border-radius: 12px; display: block; }
 /* チャット添付 + リアクション明細 (SQL 37) */
 .chat-attach-btn {
   background: var(--white); border: 1px solid var(--line); border-radius: 10px;
