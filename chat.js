@@ -51,7 +51,7 @@
     return UI().friendlyError ? UI().friendlyError(e) : msg;
   }
 
-  // リアクション (SQL 33): 絵文字6種 + バレースタンプ3種 (画像は stamps/)。
+  // リアクション (SQL 33 / 42): 絵文字6種 + 星スタンプ7種 (画像は stamps/)。
   // DB 側の許可セットと一致させること。絵文字はコードポイントをエスケープで固定。
   var REACTIONS = [
     { key: '\u{1F44D}', label: 'いいね' },
@@ -62,7 +62,11 @@
     { key: '\u{1F3D0}', label: 'バレーボール' },
     { key: 'stamp_nice', img: 'stamps/nice.png', label: 'ナイス！' },
     { key: 'stamp_donmai', img: 'stamps/donmai.png', label: 'ドンマイ' },
-    { key: 'stamp_otsukare', img: 'stamps/otsukare.png', label: 'おつかれさま' }
+    { key: 'stamp_otsukare', img: 'stamps/otsukare.png', label: 'おつかれさま' },
+    { key: 'stamp_sanka', img: 'stamps/sanka.png', label: '参加します！' },
+    { key: 'stamp_arigatou', img: 'stamps/arigatou.png', label: 'ありがとう！' },
+    { key: 'stamp_ganbare', img: 'stamps/ganbare.png', label: 'がんばれ！' },
+    { key: 'stamp_yoroshiku', img: 'stamps/yoroshiku.png', label: 'よろしく！' }
   ];
   function reactionDef(key) {
     for (var i = 0; i < REACTIONS.length; i++) {

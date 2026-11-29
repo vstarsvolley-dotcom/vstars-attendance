@@ -5,7 +5,7 @@
  */
 'use strict';
 
-var CACHE_NAME = 'vstars-v43';
+var CACHE_NAME = 'vstars-v44';
 var CORE_ASSETS = [
   './',
   './index.html',
@@ -34,6 +34,10 @@ var CORE_ASSETS = [
   './stamps/nice.png',
   './stamps/donmai.png',
   './stamps/otsukare.png',
+  './stamps/sanka.png',
+  './stamps/arigatou.png',
+  './stamps/ganbare.png',
+  './stamps/yoroshiku.png',
   './registration-form.js',
   './icon-192.png',
   './icon-512.png'
