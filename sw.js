@@ -5,7 +5,7 @@
  */
 'use strict';
 
-var CACHE_NAME = 'vstars-v45';
+var CACHE_NAME = 'vstars-v46';
 var CORE_ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ var CORE_ASSETS = [
   './admin-reports.js',
   './admin-logs.js',
   './admin-uniforms.js',
+  './admin-accounting.js',
   './chat.js',
   './stamps/nice.png',
   './stamps/donmai.png',
