@@ -89,12 +89,23 @@ big.style.fontWeight = '700';
 card.appendChild(big);
 var rows = [
 ['期首残高', s.opening_balance],
-['練習会費収入', s.practice_fee_income],
+['練習会費収入（開催済み）', s.practice_fee_income],
 ['その他収入', s.other_income],
 ['支出合計（体育館代含む）', s.total_expense]
 ];
 rows.forEach(function (r) {
 var p = el('p', null, r[0] + '：' + yen(r[1]));
+card.appendChild(p);
+});
+// 今後の見込み (SQL 45): 未来の練習分は残高に含めず別枠で出す。
+card.appendChild(el('h2', 'section-title', '今後の見込み'));
+var expRows = [
+['会費見込み（未来の練習）', '+' + yen(s.expected_practice_fee_income)],
+['体育館代見込み', '−' + yen(s.expected_gym_fee)],
+['見込み込みの残高', yen(s.expected_balance)]
+];
+expRows.forEach(function (r) {
+var p = el('p', null, r[0] + '：' + r[1]);
 card.appendChild(p);
 });
 return card;
