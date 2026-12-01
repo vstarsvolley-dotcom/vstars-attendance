@@ -14,7 +14,7 @@
     var nav = document.createElement('nav');
     nav.className = 'admin-tabs';
     nav.setAttribute('aria-label', '管理メニュー');
-    [
+    var tabs = [
       ['#/admin', 'dashboard', 'ダッシュボード'],
       ['#/admin/practices', 'practices', '練習管理'],
       ['#/admin/members', 'members', 'メンバー管理'],
@@ -24,7 +24,12 @@
       ['#/admin/attendance', 'attendance', '出席率'],
       ['#/admin/reports', 'reports', '集計・出力'],
       ['#/admin/logs', 'logs', 'ログ']
-    ].forEach(function (t) {
+    ];
+    // 会計は owner だけ (SQL 44)。role が owner と確認できた場合のみ出す。
+    if (window.VstarsAdminApp && window.VstarsAdminApp._myRole === 'owner') {
+      tabs.push(['#/admin/accounting', 'accounting', '会計']);
+    }
+    tabs.forEach(function (t) {
       var a = document.createElement('a');
       a.href = t[0];
       a.textContent = t[2];
@@ -77,6 +82,15 @@
       window.VstarsAdminAuth.renderSetPassword(view);
       return;
     }
+    // 会計タブの出し分け用に自分の role を取る (SQL 44)。
+    // 取得失敗時は null のまま = 会計タブを出さない (fail-closed)。
+    if (window.VstarsAdminApp._myRole === undefined) {
+      try {
+        window.VstarsAdminApp._myRole = await Api().adminGetMyRole();
+      } catch (e) {
+        window.VstarsAdminApp._myRole = null;
+      }
+    }
     var parts = (path || '#/admin').replace(/^#/, '').split('/').filter(function (s) { return s !== ''; });
     var sub = parts[1] || '';
     switch (sub) {
@@ -127,6 +141,16 @@
           window.location.hash = '#/admin';
         }
         break;
+      case 'accounting':
+        // owner 以外が URL を直接開いても画面側で弾く (admin-accounting.js
+        // でも role を再確認する二重ガード)。
+        if (window.VstarsAdminApp._myRole === 'owner'
+            && window.VstarsAdminAccounting) {
+          window.VstarsAdminAccounting.renderAdminAccounting();
+        } else {
+          window.location.hash = '#/admin';
+        }
+        break;
       default:
         window.location.hash = '#/admin';
         break;
@@ -139,6 +163,7 @@
   }
 
   window.VstarsAdminApp = {
+    _myRole: undefined,
     renderAdmin: renderAdmin,
     adminTabs: adminTabs,
     adminHeader: adminHeader,

@@ -266,7 +266,8 @@
         p_capacity_men: p.capacityMen !== undefined ? p.capacityMen : null,
         p_capacity_women: p.capacityWomen !== undefined ? p.capacityWomen : null,
         p_visibility: p.visibility !== undefined ? p.visibility : null,
-        p_video_url: p.videoUrl || null
+        p_video_url: p.videoUrl || null,
+        p_gym_fee: p.gymFee !== undefined && p.gymFee !== null ? p.gymFee : null
       });
     },
     adminUpdatePractice: function (practiceId, p) {
@@ -704,6 +705,72 @@
     onAdminAuthChange: function (cb) {
       var sb = getClient();
       return sb.auth.onAuthStateChange(cb);
+    },
+    // --- 会計 (SQL 44, owner-only) ---
+    adminGetMyRole: function () {
+      return callRpc('admin_get_my_role', {});
+    },
+    ownerAccountingSummary: function () {
+      return callRpc('owner_accounting_summary', {});
+    },
+    ownerListAccountingEntries: function (from, to, limit) {
+      return callRpc('owner_list_accounting_entries', {
+        p_from: from || null, p_to: to || null,
+        p_limit: limit || 200
+      });
+    },
+    ownerListPracticeFees: function (from, to) {
+      return callRpc('owner_list_practice_fees', {
+        p_from: from || null, p_to: to || null
+      });
+    },
+    ownerAddAccountingEntry: function (e) {
+      return callRpc('owner_add_accounting_entry', {
+        p_entry_date: e.entryDate, p_direction: e.direction,
+        p_title: e.title, p_amount: e.amount,
+        p_memo: e.memo || null, p_practice_id: e.practiceId || null
+      });
+    },
+    ownerUpdateAccountingEntry: function (id, e) {
+      return callRpc('owner_update_accounting_entry', {
+        p_entry_id: id, p_entry_date: e.entryDate,
+        p_direction: e.direction, p_title: e.title,
+        p_amount: e.amount, p_memo: e.memo || null
+      });
+    },
+    ownerDeleteAccountingEntry: function (id) {
+      return callRpc('owner_delete_accounting_entry', { p_entry_id: id });
+    },
+    ownerSetPracticeGuestCount: function (practiceId, guestCount) {
+      return callRpc('owner_set_practice_guest_count', {
+        p_practice_id: practiceId, p_guest_count: guestCount
+      });
+    },
+    ownerFinalizePracticeFee: function (practiceId) {
+      return callRpc('owner_finalize_practice_fee', {
+        p_practice_id: practiceId
+      });
+    },
+    ownerUnfinalizePracticeFee: function (practiceId) {
+      return callRpc('owner_unfinalize_practice_fee', {
+        p_practice_id: practiceId
+      });
+    },
+    ownerSetOpeningBalance: function (amount) {
+      return callRpc('owner_set_opening_balance', { p_amount: amount });
+    },
+    ownerListVenueFees: function () {
+      return callRpc('owner_list_venue_fees', {});
+    },
+    ownerUpsertVenueFee: function (f) {
+      return callRpc('owner_upsert_venue_fee', {
+        p_venue_pattern: f.venuePattern, p_slot: f.slot,
+        p_amount: f.amount,
+        p_is_active: f.isActive !== undefined ? f.isActive : true
+      });
+    },
+    ownerDeleteVenueFee: function (id) {
+      return callRpc('owner_delete_venue_fee', { p_id: id });
     }
   };
 

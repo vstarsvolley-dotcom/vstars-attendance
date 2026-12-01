@@ -244,6 +244,16 @@
     videoI.placeholder = 'https://www.youtube.com/playlist?list=…';
     videoI.maxLength = 500;
 
+    // 体育館代 (SQL 44): 作成時のみ。空欄 = 会場ルールで自動判定
+    // (亀田・夜 ¥2,000 / 伊興・朝 ¥1,350)、0 = 計上しない、正数 = その金額。
+    // 編集時は出さない (金額の修正は会計画面で owner が行う)。
+    var gymFeeI = null;
+    if (!isEdit) {
+      gymFeeI = fieldRow(form, '体育館代（円・任意）', inputOf('number', ''));
+      gymFeeI.min = '0';
+      gymFeeI.placeholder = '空欄なら会場ルールで自動判定';
+    }
+
     var err = document.createElement('p');
     err.className = 'field-error';
     err.hidden = true;
@@ -316,7 +326,8 @@
             venue: venueI.value.trim(), capacity: cap, ruleId: null,
             kind: kind, capacityMen: capMen, capacityWomen: capWomen,
             visibility: isGendered ? visSel.value : 'public',
-            videoUrl: videoUrl || null
+            videoUrl: videoUrl || null,
+            gymFee: gymFeeI && gymFeeI.value !== '' ? parseInt(gymFeeI.value, 10) : null
           });
           UI().toast('練習を作成しました。');
         }
