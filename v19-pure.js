@@ -226,6 +226,31 @@
     }
     return { ok: true };
   }
+  // 複数添付 (A案): 既にキューにある数 + 追加候補から、受け入れるものと
+  // 弾くもの (理由つき) を決める純粋関数。validate は validateAttachment
+  // 互換の関数 (mime, size) -> {ok, error}。
+  function planAttachmentQueue(currentCount, candidates, max, validate) {
+    var accepted = [];
+    var rejected = [];
+    var count = Math.max(0, Math.floor(Number(currentCount) || 0));
+    var cap = Math.max(0, Math.floor(Number(max) || 0));
+    (candidates || []).forEach(function (f) {
+      if (validate) {
+        var chk = validate(f.type, f.size);
+        if (!chk.ok) {
+          rejected.push({ name: f.name || 'ファイル', error: chk.error });
+          return;
+        }
+      }
+      if (count >= cap) {
+        rejected.push({ name: f.name || 'ファイル', error: 'too_many_files' });
+        return;
+      }
+      accepted.push(f);
+      count++;
+    });
+    return { accepted: accepted, rejected: rejected };
+  }
   function formatFileSize(bytes) {
     var n = Number(bytes) || 0;
     if (n < 1024) { return n + ' B'; }
@@ -472,6 +497,7 @@
     validateChatMessage: validateChatMessage,
     attachmentKind: attachmentKind,
     validateAttachment: validateAttachment,
+    planAttachmentQueue: planAttachmentQueue,
     formatFileSize: formatFileSize,
     formatUnreadCount: formatUnreadCount,
     filterReminderTargets: filterReminderTargets,

@@ -156,6 +156,7 @@
     var fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.accept = 'image/*,application/pdf,.pdf';
+    fileInput.multiple = true;
     fileInput.hidden = true;
     form.appendChild(fileInput);
     var ta = document.createElement('textarea');
@@ -226,7 +227,8 @@
     var lastDayKey = null;
     var timer = null;
     var closed = false;
-    var pendingFile = null;     // 送信待ちの添付ファイル (File)
+    var pendingFiles = [];      // 送信待ちの添付ファイル (File[])。複数選択→順に送信
+    var MAX_PENDING_FILES = 10; // 1回の送信で添付できる上限
     var attUrlCache = {};       // message_id -> Promise<string> (署名URL)
     var lastLongPressAt = 0;    // 長押し直後の click を抑止するため
 
@@ -355,39 +357,59 @@
     }
 
     // --- 添付ファイル (SQL 37) ------------------------------------------
-    function clearPendingFile() {
-      pendingFile = null;
+    function clearPendingFiles() {
+      pendingFiles = [];
       fileBar.hidden = true;
       fileBar.innerHTML = '';
       fileInput.value = '';
     }
-    function setPendingFile(file) {
-      if (!file) { return; }
-      var pure = window.V19Pure || {};
-      if (pure.validateAttachment) {
-        var chk = pure.validateAttachment(file.type, file.size);
-        if (!chk.ok) {
-          UI().toast(friendlyError(new Error(chk.error)));
-          return;
-        }
-      }
-      pendingFile = file;
+    function renderPendingFiles() {
       fileBar.innerHTML = '';
-      var label = document.createElement('span');
-      label.className = 'chat-filebar-name';
-      label.textContent = '📎 ' + file.name + (pure.formatFileSize ? '（' + pure.formatFileSize(file.size) + '）' : '');
-      fileBar.appendChild(label);
-      var clearBtn = document.createElement('button');
-      clearBtn.type = 'button';
-      clearBtn.className = 'btn btn-ghost btn-small';
-      clearBtn.textContent = '✕ 外す';
-      clearBtn.addEventListener('click', clearPendingFile);
-      fileBar.appendChild(clearBtn);
+      if (pendingFiles.length === 0) {
+        fileBar.hidden = true;
+        return;
+      }
+      var pure = window.V19Pure || {};
+      pendingFiles.forEach(function (file, idx) {
+        var row = document.createElement('div');
+        row.className = 'chat-filebar-row';
+        var label = document.createElement('span');
+        label.className = 'chat-filebar-name';
+        label.textContent = '📎 ' + file.name + (pure.formatFileSize ? '（' + pure.formatFileSize(file.size) + '）' : '');
+        row.appendChild(label);
+        var clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'btn btn-ghost btn-small';
+        clearBtn.textContent = '✕ 外す';
+        clearBtn.addEventListener('click', function () {
+          pendingFiles.splice(idx, 1);
+          renderPendingFiles();
+        });
+        row.appendChild(clearBtn);
+        fileBar.appendChild(row);
+      });
       fileBar.hidden = false;
+    }
+    function addPendingFiles(fileList) {
+      var pure = window.V19Pure || {};
+      var candidates = Array.prototype.slice.call(fileList || []);
+      if (candidates.length === 0) { return; }
+      var plan = pure.planAttachmentQueue
+        ? pure.planAttachmentQueue(pendingFiles.length, candidates, MAX_PENDING_FILES, pure.validateAttachment)
+        : { accepted: candidates.slice(0, 1), rejected: [] };
+      plan.rejected.forEach(function (r) {
+        if (r.error === 'too_many_files') {
+          UI().toast('一度に送れるのは' + MAX_PENDING_FILES + '件までです。' + r.name + ' は添付できませんでした。');
+        } else {
+          UI().toast(r.name + ' は添付できませんでした。' + friendlyError(new Error(r.error)));
+        }
+      });
+      pendingFiles = pendingFiles.concat(plan.accepted);
+      renderPendingFiles();
     }
     attachBtn.addEventListener('click', function () { fileInput.click(); });
     fileInput.addEventListener('change', function () {
-      if (fileInput.files && fileInput.files[0]) { setPendingFile(fileInput.files[0]); }
+      if (fileInput.files && fileInput.files.length > 0) { addPendingFiles(fileInput.files); }
       fileInput.value = '';
     });
 
@@ -870,33 +892,50 @@
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       var text = ta.value.trim();
-      if (pendingFile) {
+      if (pendingFiles.length > 0) {
         if (text.length > 1000) {
           UI().toast('1000文字以内で入力してください。');
           return;
         }
         sendBtn.disabled = true;
         attachBtn.disabled = true;
-        try {
-          var prep = await prepareUpload(pendingFile);
-          var pure = window.V19Pure || {};
-          if (pure.validateAttachment) {
-            var chk = pure.validateAttachment(prep.blob.type || pendingFile.type, prep.blob.size);
-            if (!chk.ok) { throw new Error(chk.error); }
+        // 複数添付 (A案): 選んだ順に1件ずつ送信する。テキストは最初の
+        // 1件にだけ付ける。途中で失敗したら、未送信分を添付欄に残す。
+        var queue = pendingFiles.slice();
+        var sentCount = 0;
+        var failError = null;
+        for (var qi = 0; qi < queue.length; qi++) {
+          var qf = queue[qi];
+          try {
+            var prep = await prepareUpload(qf);
+            var pure = window.V19Pure || {};
+            if (pure.validateAttachment) {
+              var chk = pure.validateAttachment(prep.blob.type || qf.type, prep.blob.size);
+              if (!chk.ok) { throw new Error(chk.error); }
+            }
+            var up = await Api().uploadChatAttachment(mode, practiceId, prep.blob, prep.name);
+            var att = { path: up.path, name: up.name || prep.name, mime: up.mime, size: up.size };
+            var msgText = qi === 0 ? text : '';
+            if (mode === 'admin') {
+              await Api().adminPostPracticeMessageAttachment(practiceId, msgText, att);
+            } else {
+              await Api().postPracticeMessageAttachment(practiceId, msgText, att);
+            }
+            sentCount++;
+          } catch (ex) {
+            failError = ex;
+            break;
           }
-          var up = await Api().uploadChatAttachment(mode, practiceId, prep.blob, prep.name);
-          var att = { path: up.path, name: up.name || prep.name, mime: up.mime, size: up.size };
-          if (mode === 'admin') {
-            await Api().adminPostPracticeMessageAttachment(practiceId, text, att);
-          } else {
-            await Api().postPracticeMessageAttachment(practiceId, text, att);
-          }
+        }
+        pendingFiles = queue.slice(sentCount);
+        renderPendingFiles();
+        if (sentCount > 0) {
           ta.value = '';
-          clearPendingFile();
           await poll();
           scrollBottom();
-        } catch (ex) {
-          UI().toast('送信に失敗しました。' + friendlyError(ex));
+        }
+        if (failError) {
+          UI().toast('送信に失敗しました（' + queue.length + '件中' + (sentCount + 1) + '件目）。残りは添付欄に残しています。' + friendlyError(failError));
         }
         sendBtn.disabled = false;
         attachBtn.disabled = false;

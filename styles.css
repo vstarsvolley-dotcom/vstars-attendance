@@ -576,10 +576,12 @@ table.data tr:last-child td { border-bottom: none; }
   font-size: 17px; cursor: pointer; padding: 0 10px; align-self: stretch;
 }
 .chat-filebar {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 4px;
   padding: 7px 12px; background: #E3EAF6; border-top: 1px solid var(--line);
   font-size: 13px;
 }
+.chat-filebar-row { display: flex; align-items: center; gap: 10px; }
+.chat-filebar-row .chat-filebar-name { flex: 1; min-width: 0; }
 .chat-filebar[hidden] { display: none; }
 .chat-filebar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-att-img {
