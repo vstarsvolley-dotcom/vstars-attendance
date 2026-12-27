@@ -451,14 +451,15 @@
       });
     }
 
-    function attachmentUrl(messageId) {
-      if (!attUrlCache[messageId]) {
-        attUrlCache[messageId] = Api().getChatAttachmentUrl(mode, messageId)
+    function attachmentUrl(messageId, path) {
+      var key = messageId + '|' + (path || '');
+      if (!attUrlCache[key]) {
+        attUrlCache[key] = Api().getChatAttachmentUrl(mode, messageId, path || null)
           .then(function (r) { return r.url; });
         // 失敗時はキャッシュを消して次回再試行できるようにする。
-        attUrlCache[messageId].catch(function () { delete attUrlCache[messageId]; });
+        attUrlCache[key].catch(function () { delete attUrlCache[key]; });
       }
-      return attUrlCache[messageId];
+      return attUrlCache[key];
     }
 
     function openImageViewer(url) {
@@ -476,51 +477,68 @@
       overlay.appendChild(viewer);
     }
 
-    function renderAttachment(m, bubble) {
+    // 複数添付 (B案, SQL 46): 画像はグリッド、PDFはカードで並べる。
+    // path が無く name だけある添付は保存期間切れとして表示する。
+    function renderAttachments(m, bubble) {
       var pure = window.V19Pure || {};
-      var kind = pure.attachmentKind ? pure.attachmentKind(m.attachment_mime) : null;
-      if (m.attachment_path && kind === 'image') {
-        var img = document.createElement('img');
-        img.className = 'chat-att-img';
-        img.alt = m.attachment_name || '添付画像';
-        img.addEventListener('click', function () {
-          attachmentUrl(m.message_id).then(openImageViewer).catch(function (e) {
-            UI().toast(friendlyError(e));
+      var atts = pure.normalizeAttachments ? pure.normalizeAttachments(m) : [];
+      if (atts.length === 0) { return; }
+      var images = [];
+      var others = [];
+      atts.forEach(function (a) {
+        var kind = pure.attachmentKind ? pure.attachmentKind(a.mime) : null;
+        if (a.path && kind === 'image') { images.push(a); }
+        else { others.push({ att: a, kind: kind }); }
+      });
+      if (images.length > 0) {
+        var wrap = document.createElement('div');
+        if (images.length > 1) { wrap.className = 'chat-att-grid'; }
+        images.forEach(function (a) {
+          var img = document.createElement('img');
+          img.className = 'chat-att-img' + (images.length > 1 ? ' grid' : '');
+          img.alt = a.name || '添付画像';
+          img.addEventListener('click', function () {
+            attachmentUrl(m.message_id, a.path).then(openImageViewer).catch(function (e) {
+              UI().toast(friendlyError(e));
+            });
           });
-        });
-        attachmentUrl(m.message_id).then(function (u) { img.src = u; }).catch(function () {
-          img.alt = '画像を表示できませんでした';
-        });
-        bubble.appendChild(img);
-        return;
-      }
-      if (m.attachment_path && kind === 'pdf') {
-        var card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'chat-att-card';
-        var nm = document.createElement('span');
-        nm.textContent = '📎 ' + (m.attachment_name || 'ファイル');
-        card.appendChild(nm);
-        var sz = document.createElement('span');
-        sz.className = 'chat-att-size';
-        sz.textContent = pure.formatFileSize ? pure.formatFileSize(m.attachment_size) : '';
-        card.appendChild(sz);
-        card.addEventListener('click', function () {
-          attachmentUrl(m.message_id).then(function (u) {
-            window.open(u, '_blank');
-          }).catch(function (e) {
-            UI().toast(friendlyError(e));
+          attachmentUrl(m.message_id, a.path).then(function (u) { img.src = u; }).catch(function () {
+            img.alt = '画像を表示できませんでした';
           });
+          wrap.appendChild(img);
         });
-        bubble.appendChild(card);
-        return;
+        bubble.appendChild(wrap);
       }
-      if (!m.attachment_path && m.attachment_name) {
-        var exp = document.createElement('div');
-        exp.className = 'chat-att-expired';
-        exp.textContent = '添付ファイルは保存期間（1か月）を過ぎたため削除されました';
-        bubble.appendChild(exp);
-      }
+      others.forEach(function (o) {
+        var a = o.att;
+        if (a.path && o.kind === 'pdf') {
+          var card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'chat-att-card';
+          var nm = document.createElement('span');
+          nm.textContent = '📎 ' + (a.name || 'ファイル');
+          card.appendChild(nm);
+          var sz = document.createElement('span');
+          sz.className = 'chat-att-size';
+          sz.textContent = pure.formatFileSize ? pure.formatFileSize(a.size) : '';
+          card.appendChild(sz);
+          card.addEventListener('click', function () {
+            attachmentUrl(m.message_id, a.path).then(function (u) {
+              window.open(u, '_blank');
+            }).catch(function (e) {
+              UI().toast(friendlyError(e));
+            });
+          });
+          bubble.appendChild(card);
+          return;
+        }
+        if (!a.path && a.name) {
+          var exp = document.createElement('div');
+          exp.className = 'chat-att-expired';
+          exp.textContent = '添付ファイルは保存期間（1か月）を過ぎたため削除されました';
+          bubble.appendChild(exp);
+        }
+      });
     }
 
     // --- リアクション明細 (誰が押したか) --------------------------------
@@ -723,7 +741,7 @@
           bubble.appendChild(simg);
         }
       }
-      if (m.attachment_path || m.attachment_name) { renderAttachment(m, bubble); }
+      renderAttachments(m, bubble);
       if (m.message) {
         var txt = document.createElement('div');
         txt.textContent = m.message;
@@ -899,10 +917,14 @@
         }
         sendBtn.disabled = true;
         attachBtn.disabled = true;
-        // 複数添付 (A案): 選んだ順に1件ずつ送信する。テキストは最初の
-        // 1件にだけ付ける。途中で失敗したら、未送信分を添付欄に残す。
+        // 複数添付 (B案): 全ファイルを先にアップロードし、最後に
+        // 1メッセージとしてまとめて投稿する (通知も1件になる)。
+        // アップロード途中で失敗したら、失敗分以降を添付欄に残す。
+        // 投稿自体が失敗した場合は全ファイルを残す (アップロード済み
+        // ファイルは孤児になるが、30日で自動削除される)。
         var queue = pendingFiles.slice();
-        var sentCount = 0;
+        var uploaded = [];
+        var failAt = -1;
         var failError = null;
         for (var qi = 0; qi < queue.length; qi++) {
           var qf = queue[qi];
@@ -914,28 +936,34 @@
               if (!chk.ok) { throw new Error(chk.error); }
             }
             var up = await Api().uploadChatAttachment(mode, practiceId, prep.blob, prep.name);
-            var att = { path: up.path, name: up.name || prep.name, mime: up.mime, size: up.size };
-            var msgText = qi === 0 ? text : '';
-            if (mode === 'admin') {
-              await Api().adminPostPracticeMessageAttachment(practiceId, msgText, att);
-            } else {
-              await Api().postPracticeMessageAttachment(practiceId, msgText, att);
-            }
-            sentCount++;
+            uploaded.push({ path: up.path, name: up.name || prep.name, mime: up.mime, size: up.size });
           } catch (ex) {
+            failAt = qi;
             failError = ex;
             break;
           }
         }
-        pendingFiles = queue.slice(sentCount);
-        renderPendingFiles();
-        if (sentCount > 0) {
+        if (failError) {
+          pendingFiles = queue.slice(failAt);
+          renderPendingFiles();
+          UI().toast('送信に失敗しました（' + queue.length + '件中' + (failAt + 1) + '件目）。残りは添付欄に残しています。' + friendlyError(failError));
+          sendBtn.disabled = false;
+          attachBtn.disabled = false;
+          return;
+        }
+        try {
+          if (mode === 'admin') {
+            await Api().adminPostPracticeMessageAttachments(practiceId, text, uploaded);
+          } else {
+            await Api().postPracticeMessageAttachments(practiceId, text, uploaded);
+          }
+          pendingFiles = [];
+          renderPendingFiles();
           ta.value = '';
           await poll();
           scrollBottom();
-        }
-        if (failError) {
-          UI().toast('送信に失敗しました（' + queue.length + '件中' + (sentCount + 1) + '件目）。残りは添付欄に残しています。' + friendlyError(failError));
+        } catch (ex2) {
+          UI().toast('送信に失敗しました。' + friendlyError(ex2));
         }
         sendBtn.disabled = false;
         attachBtn.disabled = false;

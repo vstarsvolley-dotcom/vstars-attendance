@@ -251,6 +251,32 @@
     });
     return { accepted: accepted, rejected: rejected };
   }
+  // 複数添付 (B案, SQL 46): list 関数の attachments (jsonb 配列) を
+  // 表示用に正規化する。attachments が無い旧形式の行は、attachment_*
+  // 単体を1件の配列に変換する。path が null で name があるものは
+  // 保存期間切れとして扱う (呼び出し側で表示を切り替える)。
+  function normalizeAttachments(m) {
+    if (!m) { return []; }
+    if (Array.isArray(m.attachments) && m.attachments.length > 0) {
+      return m.attachments.map(function (a) {
+        return {
+          path: a && a.path ? a.path : null,
+          name: a && a.name ? a.name : null,
+          mime: a && a.mime ? a.mime : null,
+          size: a && a.size ? a.size : null
+        };
+      });
+    }
+    if (m.attachment_path || m.attachment_name) {
+      return [{
+        path: m.attachment_path || null,
+        name: m.attachment_name || null,
+        mime: m.attachment_mime || null,
+        size: m.attachment_size || null
+      }];
+    }
+    return [];
+  }
   function formatFileSize(bytes) {
     var n = Number(bytes) || 0;
     if (n < 1024) { return n + ' B'; }
@@ -498,6 +524,7 @@
     attachmentKind: attachmentKind,
     validateAttachment: validateAttachment,
     planAttachmentQueue: planAttachmentQueue,
+    normalizeAttachments: normalizeAttachments,
     formatFileSize: formatFileSize,
     formatUnreadCount: formatUnreadCount,
     filterReminderTargets: filterReminderTargets,

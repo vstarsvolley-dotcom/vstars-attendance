@@ -439,6 +439,20 @@
         p_attachment_size: att ? att.size : null
       });
     },
+    // 複数添付 (B案, SQL 46): atts は [{path, name, mime, size}, ...]。
+    // 1メッセージにまとめて投稿し、通知も1件になる。
+    postPracticeMessageAttachments: function (practiceId, message, atts) {
+      return callRpc('post_practice_message_attachments', {
+        p_token: getToken(), p_practice_id: practiceId, p_message: message || '',
+        p_attachments: atts || []
+      });
+    },
+    adminPostPracticeMessageAttachments: function (practiceId, message, atts) {
+      return callRpc('admin_post_practice_message_attachments', {
+        p_practice_id: practiceId, p_message: message || '',
+        p_attachments: atts || []
+      });
+    },
     // Edge Function chat-attachment への fetch (メンバー=端末トークン、
     // 管理者=Auth セッション)。mode: 'member' | 'admin'。
     chatAttachmentFetch: async function (mode, suffix, options) {
@@ -476,10 +490,10 @@
       fd.append('file', blob, name || 'ファイル');
       return this.chatAttachmentFetch(mode, '/upload', { body: fd });
     },
-    getChatAttachmentUrl: function (mode, messageId) {
+    getChatAttachmentUrl: function (mode, messageId, path) {
       return this.chatAttachmentFetch(mode, '/url', {
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message_id: messageId })
+        body: JSON.stringify({ message_id: messageId, path: path || null })
       });
     },
     // チャット未読バッジ (SQL 40)。
